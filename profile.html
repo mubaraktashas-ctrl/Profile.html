@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>My Profile</title>
+  <style>
+    :root { --card-bg: #fff; --accent: #4e9eff; --muted:#666; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      margin:0; padding:20px;
+      background: linear-gradient(135deg,#f0f7ff 0%, #f7fff3 100%);
+      display:flex; justify-content:center; align-items:flex-start; min-height:100vh;
+    }
+    .card {
+      width: 94%;
+      max-width:420px;
+      background:var(--card-bg);
+      border-radius:16px;
+      box-shadow:0 6px 20px rgba(20,30,50,0.12);
+      padding:20px;
+      text-align:center;
+    }
+    .photo {
+      width:120px; height:120px; border-radius:50%;
+      object-fit:cover; border:4px solid var(--accent); display:block; margin:8px auto;
+      background:#eee;
+    }
+    h1 { margin:10px 0 4px; font-size:1.4rem; }
+    p { margin:6px 0; color:var(--muted); font-size:1rem; }
+    .label { color:#333; font-weight:600; margin-right:6px; }
+    .networth { background:var(--accent); color:white; padding:10px; border-radius:10px; margin-top:12px; font-weight:700; }
+    .controls { display:flex; gap:8px; justify-content:center; margin-top:14px; flex-wrap:wrap; }
+    button { background:var(--accent); color:white; border:none; padding:9px 12px; border-radius:10px; font-weight:600; cursor:pointer; }
+    button.ghost { background:transparent; color:var(--accent); border:2px solid var(--accent); }
+    form { text-align:left; margin-top:12px; display:none; gap:8px; }
+    .row { display:flex; gap:8px; margin-bottom:8px; }
+    input[type="text"], input[type="number"] {
+      flex:1; padding:10px; border-radius:8px; border:1px solid #ddd; font-size:1rem;
+    }
+    label { font-size:0.85rem; color:#444; display:block; margin-bottom:4px; }
+    .small { font-size:0.9rem; color:#666; }
+    .actions { display:flex; gap:8px; justify-content:flex-end; margin-top:8px; }
+    .remove { background:#e74c3c; }
+    footer { text-align:center; margin-top:12px; color:#999; font-size:0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="card" id="card">
+    <img id="photo" class="photo" src="" alt="Profile photo">
+    <h1 id="name">Your Name</h1>
+    <p><span class="label">Occupation:</span><span id="occupation">Not set</span></p>
+    <p><span class="label">Nationality:</span><span id="nationality">Not set</span></p>
+    <p><span class="label">Age:</span><span id="age">—</span> years</p>
+    <div class="networth">Net Worth: <span id="networth">$0</span></div>
+
+    <div class="controls">
+      <button id="editBtn">Edit Profile</button>
+      <button id="resetBtn" class="ghost">Reset All</button>
+    </div>
+
+    <form id="editForm" enctype="multipart/form-data" autocomplete="off">
+      <div class="row">
+        <div style="flex:1">
+          <label for="inName">Full name</label>
+          <input id="inName" type="text" placeholder="e.g. Jane Doe">
+        </div>
+      </div>
+
+      <div class="row">
+        <div style="flex:1">
+          <label for="inOccupation">Occupation</label>
+          <input id="inOccupation" type="text" placeholder="e.g. Software Developer">
+        </div>
+      </div>
+
+      <div class="row">
+        <div style="flex:1">
+          <label for="inNationality">Nationality</label>
+          <input id="inNationality" type="text" placeholder="e.g. Nigerian">
+        </div>
+        <div style="width:120px">
+          <label for="inAge">Age</label>
+          <input id="inAge" type="number" min="0" placeholder="29">
+        </div>
+      </div>
+
+      <div class="row">
+        <div style="flex:1">
+          <label for="inNetworth">Net Worth (numbers only)</label>
+          <input id="inNetworth" type="number" step="0.01" placeholder="e.g. 250000">
+        </div>
+      </div>
+
+      <div class="row">
+        <div style="flex:1">
+          <label for="inPhoto">Profile photo (pick from phone)</label>
+          <input id="inPhoto" type="file" accept="image/*">
+          <div class="small">Choose an image and it will be saved locally (in your browser storage).</div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button type="button" id="saveBtn">Save</button>
+        <button type="button" id="cancelBtn" class="ghost">Cancel</button>
+      </div>
+    </form>
+
+    <footer>Saved in this device's browser (localStorage).</footer>
+  </div>
+
+  <script>
+    // DOM refs
+    const photo = document.getElementById('photo');
+    const nameEl = document.getElementById('name');
+    const occupationEl = document.getElementById('occupation');
+    const nationalityEl = document.getElementById('nationality');
+    const ageEl = document.getElementById('age');
+    const netEl = document.getElementById('networth');
+
+    const editBtn = document.getElementById('editBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const editForm = document.getElementById('editForm');
+    const inName = document.getElementById('inName');
+    const inOccupation = document.getElementById('inOccupation');
+    const inNationality = document.getElementById('inNationality');
+    const inAge = document.getElementById('inAge');
+    const inNetworth = document.getElementById('inNetworth');
+    const inPhoto = document.getElementById('inPhoto');
+    const saveBtn = document.getElementById('saveBtn');
+    const cancelBtn = document.getElementById('cancelBtn');
+
+    const STORAGE_KEY = 'my_profile_v1';
+
+    function defaultProfile() {
+      return {
+        name: 'Your Name',
+        occupation: 'Not set',
+        nationality: 'Not set',
+        age: '',
+        networth: 0,
+        photoDataUrl: '' // base64
+      };
+    }
+
+    function loadProfile() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultProfile();
+        return Object.assign(defaultProfile(), JSON.parse(raw));
+      } catch(e) {
+        console.error('load error', e);
+        return defaultProfile();
+      }
+    }
+
+    function saveProfile(profile) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
+    }
+
+    function renderProfile() {
+      const p = loadProfile();
+      nameEl.textContent = p.name || 'Your Name';
+      occupationEl.textContent = p.occupation || 'Not set';
+      nationalityEl.textContent = p.nationality || 'Not set';
+      ageEl.textContent = (p.age === '' || p.age === null) ? '—' : p.age;
+      // format net worth: show currency-like with commas
+      const formatted = Number(p.networth || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
+      netEl.textContent = '$' + formatted;
+      if (p.photoDataUrl) {
+        photo.src = p.photoDataUrl;
+      } else {
+        // placeholder (inline SVG data)
+        photo.src = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><rect width="100%" height="100%" fill="#ddd"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" font-family="Arial" font-size="18" fill="#888">Photo</text></svg>');
+      }
+    }
+
+    // toggle edit form
+    function openEdit() {
+      const p = loadProfile();
+      inName.value = p.name || '';
+      inOccupation.value = p.occupation || '';
+      inNationality.value = p.nationality || '';
+      inAge.value = p.age || '';
+      inNetworth.value = p.networth || '';
+      inPhoto.value = '';
+      editForm.style.display = 'block';
+      editBtn.style.display = 'none';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    function closeEdit() {
+      editForm.style.display = 'none';
+      editBtn.style.display = 'inline-block';
+    }
+
+    // read image file as data URL
+    function fileToDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        if (!file) return resolve(null);
+        const fr = new FileReader();
+        fr.onload = () => resolve(fr.result);
+        fr.onerror = reject;
+        fr.readAsDataURL(file);
+      });
+    }
+
+    saveBtn.addEventListener('click', async () => {
+      const p = loadProfile();
+      p.name = inName.value.trim() || 'Your Name';
+      p.occupation = inOccupation.value.trim() || 'Not set';
+      p.nationality = inNationality.value.trim() || 'Not set';
+      p.age = inAge.value ? Number(inAge.value) : '';
+      p.networth = inNetworth.value ? Number(inNetworth.value) : 0;
+
+      // handle photo
+      const file = inPhoto.files[0];
+      if (file) {
+        try {
+          const dataUrl = await fileToDataUrl(file);
+          // optionally resize or compress here (skipped)
+          p.photoDataUrl = dataUrl;
+        } catch(e) {
+          console.error('photo read failed', e);
+        }
+      }
+
+      saveProfile(p);
+      renderProfile();
+      closeEdit();
+    });
+
+    cancelBtn.addEventListener('click', () => {
+      closeEdit();
+    });
+
+    editBtn.addEventListener('click', openEdit);
+
+    resetBtn.addEventListener('click', () => {
+      const ok = confirm('Reset profile and clear saved data on this device?');
+      if (!ok) return;
+      localStorage.removeItem(STORAGE_KEY);
+      renderProfile();
+      closeEdit();
+    });
+
+    // Initialize
+    renderProfile();
+  </script>
+</body>
+</html>
